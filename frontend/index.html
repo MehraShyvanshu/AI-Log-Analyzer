@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Log Analyzer</title>
+
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #1f2937, #111827);
+    color:#e5e7eb;
+}
+
+/* Layout */
+.container { display:flex; height:100vh; }
+
+/* Sidebar */
+.sidebar {
+    width:240px;
+    background:#1f2937;
+    padding:20px;
+    border-right:1px solid #374151;
+    display:flex;
+    flex-direction:column;
+}
+
+.logo {
+    font-size:20px;
+    color:#60a5fa;
+    margin-bottom:30px;
+}
+
+.menu-item {
+    padding:10px;
+    border-radius:6px;
+    cursor:pointer;
+    transition:background .15s;
+}
+.menu-item:hover { background:#374151; }
+.menu-item.active {
+    background:#1d4ed8;
+    color:#fff;
+}
+
+/* Main */
+.main-content { flex:1; display:flex; flex-direction:column; }
+
+/* Header */
+.header {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:15px 20px;
+    background:#1f2937;
+    border-bottom:1px solid #374151;
+}
+
+.status-dot {
+    width:10px; height:10px;
+    border-radius:50%;
+    display:inline-block;
+    margin-left:6px;
+}
+.running { background:#10b981; }
+.stopped { background:#ef4444; }
+
+button {
+    padding:8px 12px;
+    border:none;
+    border-radius:6px;
+    cursor:pointer;
+    margin-left:6px;
+}
+
+.btn-primary { background:#3b82f6; color:#fff; }
+.btn-danger { background:#ef4444; color:#fff; }
+.btn-secondary { background:#6b7280; color:#fff; }
+
+/* Stats */
+.stats {
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:10px;
+    padding:10px;
+}
+
+.stat-card {
+    background:#111827;
+    padding:10px;
+    border-radius:6px;
+}
+
+/* Content */
+.logs-container {
+    flex:1;
+    display:flex;
+    gap:15px;
+    padding:15px;
+    overflow:hidden;
+    min-height:0;
+    position:relative;
+}
+
+/* Logs */
+.logs-panel {
+    flex:1;
+    background:#111827;
+    border-radius:8px;
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+    min-height:0;
+}
+
+.logs-list {
+    flex:1;
+    overflow-y:auto;
+    padding:10px;
+    min-height:0;
+}
+
+.log-entry {
+    padding:10px;
+    margin-bottom:6px;
+    background:#1f2937;
+    border-left:4px solid;
+    cursor:pointer;
+    font-size:13px;
+}
+
+.log-entry.info { border-color:#60a5fa; }
+.log-entry.warning { border-color:#f59e0b; }
+.log-entry.error { border-color:#ef4444; }
+
+/* Details */
+.details-panel {
+    width:350px;
+    background:#111827;
+    border-radius:8px;
+    padding:15px;
+    overflow-y:auto;
+}
+
+.detail-section { margin-bottom:12px; }
+
+.detail-label {
+    font-size:11px;
+    color:#9ca3af;
+    margin-bottom:4px;
+}
+
+.detail-value {
+    background:#1f2937;
+    padding:8px;
+    border-radius:4px;
+    font-family:monospace;
+}
+
+/* Analysis */
+.analysis-result {
+    background:#1f2937;
+    padding:12px;
+    border-radius:6px;
+    margin-top:10px;
+}
+
+pre {
+    background:#000;
+    padding:10px;
+    border-radius:6px;
+    overflow:auto;
+    font-size:12px;
+}
+
+/* Toast */
+.toast {
+    position:fixed;
+    bottom:20px;
+    right:20px;
+    background:#10b981;
+    padding:10px;
+    border-radius:6px;
+}
+
+/* Scroll */
+::-webkit-scrollbar { width:6px; }
+::-webkit-scrollbar-thumb { background:#374151; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+#analyticsView {
+    display:none;
+    position:absolute;
+    inset:0;
+    overflow-y:auto;
+    padding:20px;
+    background:#111827;
+}
+
+.analytics-header {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:20px;
+}
+
+.analytics-header h2 { font-size:18px; color:#e5e7eb; }
+
+.btn-refresh {
+    background:#3b82f6;
+    color:#fff;
+    padding:8px 14px;
+    border:none;
+    border-radius:6px;
+    cursor:pointer;
+    font-size:13px;
+}
+
+.summary-cards {
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:12px;
+    margin-bottom:24px;
+}
+
+.summary-card {
+    background:#1f2937;
+    border-radius:8px;
+    padding:16px;
+    text-align:center;
+}
+
+.summary-card .s-value {
+    font-size:28px;
+    font-weight:700;
+    margin-bottom:4px;
+}
+
+.summary-card .s-label {
+    font-size:12px;
+    color:#9ca3af;
+}
+
+.charts-grid {
+    display:grid;
+    grid-template-columns:repeat(2,1fr);
+    gap:16px;
+}
+
+.chart-card {
+    background:#1f2937;
+    border-radius:8px;
+    padding:16px;
+}
+
+.chart-card h3 {
+    font-size:13px;
+    color:#9ca3af;
+    margin-bottom:12px;
+    text-transform:uppercase;
+    letter-spacing:.5px;
+}
+
+.chart-card canvas { max-height:220px; }
+
+.top-errors-list { list-style:none; padding:0; }
+
+.top-errors-list li {
+    display:flex;
+    justify-content:space-between;
+    padding:8px 0;
+    border-bottom:1px solid #374151;
+    font-size:12px;
+    gap:10px;
+}
+
+.top-errors-list li span:first-child {
+    color:#e5e7eb;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    flex:1;
+}
+
+.top-errors-list li span:last-child {
+    color:#ef4444;
+    font-weight:700;
+    white-space:nowrap;
+}
+
+/* ── Chat ───────────────────────────────────────────── */
+#chatView {
+    display:none;
+    position:absolute;
+    inset:0;
+    flex-direction:column;
+    background:#0d1117;
+}
+
+.chat-topbar {
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:14px 20px;
+    background:#1f2937;
+    border-bottom:1px solid #374151;
+    flex-shrink:0;
+}
+
+.chat-avatar {
+    width:36px; height:36px;
+    border-radius:50%;
+    background:linear-gradient(135deg,#3b82f6,#8b5cf6);
+    display:flex; align-items:center; justify-content:center;
+    font-size:18px; flex-shrink:0;
+}
+
+.chat-topbar-info { flex:1; }
+.chat-topbar-info strong { display:block; font-size:14px; color:#e5e7eb; }
+.chat-topbar-info span   { font-size:11px; color:#10b981; }
+
+.chat-messages {
+    flex:1;
+    overflow-y:auto;
+    padding:20px;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+}
+
+.chat-bubble-wrap {
+    display:flex;
+    gap:10px;
+    align-items:flex-end;
+    max-width:80%;
+}
+
+.chat-bubble-wrap.user {
+    align-self:flex-end;
+    flex-direction:row-reverse;
+}
+
+.bubble-avatar {
+    width:30px; height:30px;
+    border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:14px; flex-shrink:0;
+}
+
+.bubble-avatar.bot  { background:linear-gradient(135deg,#3b82f6,#8b5cf6); }
+.bubble-avatar.user { background:#374151; }
+
+.bubble {
+    padding:12px 16px;
+    border-radius:16px;
+    font-size:13px;
+    line-height:1.6;
+    max-width:100%;
+    word-break:break-word;
+}
+
+.bubble.bot {
+    background:#1f2937;
+    border-bottom-left-radius:4px;
+    color:#e5e7eb;
+}
+
+.bubble.user {
+    background:linear-gradient(135deg,#3b82f6,#2563eb);
+    border-bottom-right-radius:4px;
+    color:#fff;
+}
+
+.bubble pre {
+    background:#0d1117;
+    border:1px solid #374151;
+    border-radius:6px;
+    padding:10px;
+    overflow-x:auto;
+    font-size:12px;
+    margin-top:8px;
+}
+
+.bubble code {
+    background:#0d1117;
+    padding:2px 5px;
+    border-radius:3px;
+    font-size:12px;
+    color:#60a5fa;
+}
+
+.bubble ul, .bubble ol {
+    padding-left:18px;
+    margin-top:6px;
+}
+
+.bubble li { margin-bottom:4px; }
+
+.bubble-time {
+    font-size:10px;
+    color:#6b7280;
+    margin-top:4px;
+    padding:0 4px;
+}
+
+.chat-input-area {
+    padding:16px 20px;
+    background:#1f2937;
+    border-top:1px solid #374151;
+    flex-shrink:0;
+}
+
+.chat-suggestions {
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    margin-bottom:10px;
+}
+
+.suggestion-chip {
+    background:#111827;
+    border:1px solid #374151;
+    color:#9ca3af;
+    padding:5px 10px;
+    border-radius:20px;
+    font-size:11px;
+    cursor:pointer;
+    transition:all .2s;
+    white-space:nowrap;
+}
+
+.suggestion-chip:hover {
+    background:#374151;
+    color:#e5e7eb;
+    border-color:#6b7280;
+}
+
+.chat-input-row {
+    display:flex;
+    gap:10px;
+    align-items:flex-end;
+}
+
+#chatInput {
+    flex:1;
+    background:#111827;
+    border:1px solid #374151;
+    border-radius:12px;
+    color:#e5e7eb;
+    padding:10px 14px;
+    font-size:13px;
+    resize:none;
+    outline:none;
+    min-height:42px;
+    max-height:120px;
+    font-family:'Segoe UI',sans-serif;
+    line-height:1.5;
+}
+
+#chatInput:focus { border-color:#3b82f6; }
+
+#chatSendBtn {
+    width:42px; height:42px;
+    border-radius:50%;
+    background:linear-gradient(135deg,#3b82f6,#2563eb);
+    border:none;
+    color:#fff;
+    font-size:16px;
+    cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    flex-shrink:0;
+    margin-left:0;
+    transition:opacity .2s;
+}
+
+#chatSendBtn:disabled { opacity:.4; cursor:not-allowed; }
+
+.typing-indicator {
+    display:flex;
+    gap:4px;
+    align-items:center;
+    padding:12px 16px;
+}
+
+.typing-indicator span {
+    width:7px; height:7px;
+    background:#6b7280;
+    border-radius:50%;
+    animation:bounce .9s infinite;
+}
+
+.typing-indicator span:nth-child(2) { animation-delay:.15s; }
+.typing-indicator span:nth-child(3) { animation-delay:.3s; }
+
+@keyframes bounce {
+    0%,60%,100% { transform:translateY(0); }
+    30%          { transform:translateY(-6px); }
+}
+
+.chat-clear-btn {
+    background:transparent;
+    border:1px solid #374151;
+    color:#6b7280;
+    font-size:11px;
+    padding:4px 10px;
+    border-radius:6px;
+    cursor:pointer;
+    margin-left:0;
+}
+
+.chat-clear-btn:hover { color:#e5e7eb; border-color:#6b7280; }
+
+/* ── Token badge ─────────────────────────────────────── */
+.token-badge {
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+    background:#111827;
+    border:1px solid #374151;
+    border-radius:20px;
+    padding:3px 10px;
+    font-size:10px;
+    color:#6b7280;
+    margin-top:6px;
+}
+.token-badge .tb-tokens { color:#60a5fa; }
+.token-badge .tb-cost   { color:#10b981; }
+
+/* ── Token detail view ───────────────────────────────── */
+#tokensView {
+    display:none;
+    position:absolute;
+    inset:0;
+    overflow-y:auto;
+    padding:20px;
+    background:#111827;
+}
+
+.token-summary-grid {
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:12px;
+    margin-bottom:24px;
+}
+
+.token-stat-card {
+    background:#1f2937;
+    border-radius:8px;
+    padding:16px;
+    text-align:center;
+}
+
+.token-stat-card .ts-value {
+    font-size:24px;
+    font-weight:700;
+    margin-bottom:4px;
+}
+
+.token-stat-card .ts-label {
+    font-size:11px;
+    color:#9ca3af;
+}
+
+.token-source-grid {
+    display:grid;
+    grid-template-columns:repeat(2,1fr);
+    gap:12px;
+    margin-bottom:24px;
+}
+
+.token-source-card {
+    background:#1f2937;
+    border-radius:8px;
+    padding:16px;
+}
+
+.token-source-card h3 {
+    font-size:13px;
+    color:#9ca3af;
+    margin-bottom:12px;
+    text-transform:uppercase;
+    letter-spacing:.5px;
+}
+
+.token-source-row {
+    display:flex;
+    justify-content:space-between;
+    font-size:12px;
+    padding:4px 0;
+    border-bottom:1px solid #374151;
+}
+
+.token-source-row:last-child { border-bottom:none; }
+.token-source-row span:first-child { color:#9ca3af; }
+.token-source-row span:last-child  { color:#e5e7eb; font-weight:600; }
+
+.token-recent-table {
+    width:100%;
+    border-collapse:collapse;
+    font-size:12px;
+}
+
+.token-recent-table th {
+    text-align:left;
+    padding:8px 10px;
+    background:#1f2937;
+    color:#9ca3af;
+    font-size:10px;
+    text-transform:uppercase;
+    letter-spacing:.4px;
+}
+
+.token-recent-table td {
+    padding:8px 10px;
+    border-bottom:1px solid #1f2937;
+    color:#e5e7eb;
+}
+
+.token-recent-table tr:hover td { background:#1f2937; }
+
+.source-pill {
+    padding:2px 8px;
+    border-radius:20px;
+    font-size:10px;
+    font-weight:600;
+}
+
+.source-pill.analyze { background:#3b82f620;color:#60a5fa;border:1px solid #3b82f640; }
+.source-pill.chat    { background:#8b5cf620;color:#a78bfa;border:1px solid #8b5cf640; }
+
+/* ── Chat Fix Card ──────────────────────────────────── */
+.chat-fix-card {
+    background:#0d1117;
+    border:1px solid #374151;
+    border-radius:10px;
+    margin-top:12px;
+    overflow:hidden;
+    font-size:12px;
+}
+
+.fix-card-header {
+    background:#1f2937;
+    padding:10px 14px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    border-bottom:1px solid #374151;
+}
+
+.fix-card-header span {
+    font-weight:600;
+    color:#f59e0b;
+    font-size:12px;
+}
+
+.fix-card-badge {
+    background:#ef444420;
+    color:#ef4444;
+    border:1px solid #ef444440;
+    padding:2px 8px;
+    border-radius:20px;
+    font-size:10px;
+}
+
+.fix-card-body { padding:12px 14px; }
+
+.fix-card-row {
+    display:flex;
+    gap:6px;
+    margin-bottom:8px;
+    align-items:baseline;
+    flex-wrap:wrap;
+}
+
+.fix-card-label {
+    font-size:10px;
+    color:#6b7280;
+    text-transform:uppercase;
+    letter-spacing:.4px;
+    white-space:nowrap;
+    min-width:70px;
+}
+
+.fix-card-value { color:#e5e7eb; flex:1; }
+
+.fix-card-line {
+    color:#f59e0b;
+    font-weight:700;
+    font-family:monospace;
+}
+
+.fix-code-block {
+    background:#111827;
+    border-radius:6px;
+    padding:10px;
+    font-family:monospace;
+    font-size:12px;
+    overflow-x:auto;
+    margin:4px 0 10px;
+    white-space:pre;
+}
+
+.fix-code-block.buggy  { border-left:3px solid #ef4444; color:#fca5a5; }
+.fix-code-block.fixed  { border-left:3px solid #22c55e; color:#86efac; }
+
+.fix-card-footer {
+    padding:10px 14px;
+    border-top:1px solid #374151;
+    display:flex;
+    gap:8px;
+    align-items:center;
+}
+
+.btn-apply-fix {
+    background:linear-gradient(135deg,#22c55e,#16a34a);
+    color:#fff;
+    border:none;
+    padding:7px 16px;
+    border-radius:6px;
+    font-size:12px;
+    font-weight:600;
+    cursor:pointer;
+    margin-left:0;
+    transition:opacity .2s;
+}
+
+.btn-apply-fix:hover   { opacity:.85; }
+.btn-apply-fix:disabled { opacity:.4; cursor:not-allowed; }
+
+.fix-status-msg {
+    font-size:11px;
+    color:#6b7280;
+}
+
+/* ── Copy button ─────────────────────────────────────── */
+.copy-wrap {
+    position:relative;
+}
+.copy-btn {
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+    background:#374151;
+    border:none;
+    color:#9ca3af;
+    padding:3px 10px;
+    border-radius:4px;
+    font-size:10px;
+    cursor:pointer;
+    margin:4px 0 0 0;
+    transition:background .15s, color .15s;
+}
+.copy-btn:hover { background:#4b5563; color:#e5e7eb; }
+.copy-btn.copied { background:#065f46; color:#10b981; }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<!-- Sidebar -->
+<div class="sidebar">
+    <div class="logo">📊 LogAnalyzer</div>
+    <div class="menu-item" data-view="logs" onclick="showView('logs')">📝 Live Logs</div>
+    <div class="menu-item" data-view="analytics" onclick="showView('analytics')">📈 Analytics</div>
+    <div class="menu-item" data-view="chat" onclick="showView('chat')">💬 Log Assistant</div>
+
+    <!-- Token Usage Widget -->
+    <div id="tokenWidget" style="
+        margin-top:auto;
+        padding-top:20px;
+        border-top:1px solid #374151;
+        font-size:11px;
+        color:#6b7280;
+    ">
+        <div style="color:#9ca3af;margin-bottom:8px;font-weight:600;">💰 Token Usage</div>
+        <div style="margin-bottom:4px;">Calls: <span id="twCalls" style="color:#e5e7eb">0</span></div>
+        <div style="margin-bottom:4px;">Tokens: <span id="twTokens" style="color:#60a5fa">0</span></div>
+        <div style="margin-bottom:8px;">Cost: <span id="twCost" style="color:#10b981">$0.000000</span></div>
+        <div style="display:flex;gap:6px;">
+            <button onclick="showView('tokens')" style="
+                flex:1;background:#1f2937;border:1px solid #374151;
+                color:#9ca3af;padding:4px;border-radius:4px;
+                font-size:10px;cursor:pointer;margin-left:0;
+            ">Details</button>
+            <button onclick="resetTokenUsage()" style="
+                background:#1f2937;border:1px solid #374151;
+                color:#6b7280;padding:4px 6px;border-radius:4px;
+                font-size:10px;cursor:pointer;margin-left:0;
+            ">Reset</button>
+        </div>
+    </div>
+</div>
+
+<!-- Main -->
+<div class="main-content">
+
+<!-- Header -->
+<div class="header">
+    <h2>Real-time Logs</h2>
+
+    <div>
+        <span id="statusText">Stopped</span>
+        <span id="statusDot" class="status-dot stopped"></span>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:8px;" id="headerControls">
+        <button class="btn-primary" onclick="startLogs()">▶ Start</button>
+        <button class="btn-danger" onclick="stopLogs()">⏹ Stop</button>
+
+        <!-- Pause/Resume -->
+        <button class="btn-secondary" id="pauseBtn" onclick="togglePause()">⏸ Pause</button>
+
+        <button class="btn-secondary" onclick="clearLogs()">🗑 Clear</button>
+
+        <!-- Level Filter -->
+        <select id="levelFilter" onchange="filterLogs()" style="padding:8px;border-radius:6px;border:1px solid #374151;background:#1f2937;color:#e5e7eb;cursor:pointer;">
+            <option value="">All Levels</option>
+            <option value="INFO">INFO</option>
+            <option value="WARNING">WARNING</option>
+            <option value="ERROR">ERROR</option>
+        </select>
+
+        <!-- Auto-scroll Toggle -->
+        <label style="display:flex;align-items:center;gap:4px;cursor:pointer;font-size:13px;white-space:nowrap;">
+            <input type="checkbox" id="autoScroll" checked style="cursor:pointer;">
+            Auto-scroll
+        </label>
+    </div>
+</div>
+
+<!-- Stats -->
+<div class="stats">
+    <div class="stat-card">Total: <span id="totalLogs">0</span></div>
+    <div class="stat-card">Info: <span id="infoLogs">0</span></div>
+    <div class="stat-card">Warn: <span id="warningLogs">0</span></div>
+    <div class="stat-card">Error: <span id="errorLogs">0</span></div>
+</div>
+
+<!-- Content -->
+<div class="logs-container">
+
+<!-- Logs -->
+<div class="logs-panel">
+    <div class="logs-list" id="logsList"></div>
+</div>
+
+<!-- Details -->
+<div class="details-panel">
+    <div id="detailsContent">
+        <div style="color:#6b7280;">Select a log to view details</div>
+    </div>
+</div>
+
+<!-- Token Usage View -->
+<div id="tokensView">
+    <div class="analytics-header">
+        <h2>💰 Token Usage &amp; Cost</h2>
+        <div style="display:flex;gap:8px;">
+            <button class="btn-refresh" onclick="loadTokenUsage()">🔄 Refresh</button>
+            <button class="btn-refresh" style="background:#ef4444" onclick="resetTokenUsage()">Reset</button>
+        </div>
+    </div>
+
+    <div class="token-summary-grid">
+        <div class="token-stat-card">
+            <div class="ts-value" id="tvCalls" style="color:#60a5fa">0</div>
+            <div class="ts-label">Total API Calls</div>
+        </div>
+        <div class="token-stat-card">
+            <div class="ts-value" id="tvTokens" style="color:#a78bfa">0</div>
+            <div class="ts-label">Total Tokens</div>
+        </div>
+        <div class="token-stat-card">
+            <div class="ts-value" id="tvPrompt" style="color:#f59e0b">0</div>
+            <div class="ts-label">Prompt Tokens</div>
+        </div>
+        <div class="token-stat-card">
+            <div class="ts-value" id="tvCost" style="color:#10b981">$0.00</div>
+            <div class="ts-label">Total Cost (USD)</div>
+        </div>
+    </div>
+
+    <div class="token-source-grid" id="tvSourceGrid"></div>
+
+    <div style="background:#1f2937;border-radius:8px;padding:16px;">
+        <h3 style="font-size:13px;color:#9ca3af;margin-bottom:12px;text-transform:uppercase;letter-spacing:.5px;">Recent Calls</h3>
+        <table class="token-recent-table">
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Source</th>
+                    <th>Prompt</th>
+                    <th>Completion</th>
+                    <th>Total</th>
+                    <th>Cost</th>
+                </tr>
+            </thead>
+            <tbody id="tvRecentBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Chat View -->
+<div id="chatView">
+    <div class="chat-topbar">
+        <div class="chat-avatar">💬</div>
+        <div class="chat-topbar-info">
+            <strong>Log Assistant</strong>
+            <span>● Online &mdash; Ask me anything about your logs or codebase</span>
+        </div>
+        <button class="chat-clear-btn" onclick="clearChat()">Clear chat</button>
+    </div>
+    <div class="chat-messages" id="chatMessages"></div>
+    <div class="chat-input-area">
+        <div class="chat-suggestions" id="chatSuggestions">
+            <span class="suggestion-chip" onclick="useSuggestion(this)">Summary of errors in last 12h</span>
+            <span class="suggestion-chip" onclick="useSuggestion(this)">Analyze and fix the latest payment error</span>
+            <span class="suggestion-chip" onclick="useSuggestion(this)">Fix the ZeroDivisionError in product report</span>
+            <span class="suggestion-chip" onclick="useSuggestion(this)">List all trace IDs with errors</span>
+            <span class="suggestion-chip" onclick="useSuggestion(this)">Show logs for user alice@company.com</span>
+            <span class="suggestion-chip" onclick="useSuggestion(this)">Which files are failing the most?</span>
+            <span class="suggestion-chip" onclick="useSuggestion(this)">Find all payment failures</span>
+        </div>
+        <div class="chat-input-row">
+            <textarea id="chatInput" placeholder="Ask about logs, errors, code... (Shift+Enter for new line)" rows="1"></textarea>
+            <button id="chatSendBtn" onclick="sendChat()">&#9658;</button>
+        </div>
+    </div>
+</div>
+
+<!-- Analytics View -->
+<div id="analyticsView">
+    <div class="analytics-header">
+        <h2>📈 Analytics</h2>
+        <button class="btn-refresh" onclick="loadAnalytics()">🔄 Refresh</button>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="summary-cards">
+        <div class="summary-card">
+            <div class="s-value" id="aTotalLogs" style="color:#60a5fa">—</div>
+            <div class="s-label">Total Logs</div>
+        </div>
+        <div class="summary-card">
+            <div class="s-value" id="aErrorCount" style="color:#ef4444">—</div>
+            <div class="s-label">Total Errors</div>
+        </div>
+        <div class="summary-card">
+            <div class="s-value" id="aWarnCount" style="color:#f59e0b">—</div>
+            <div class="s-label">Total Warnings</div>
+        </div>
+        <div class="summary-card">
+            <div class="s-value" id="aErrorPct" style="color:#f87171">—</div>
+            <div class="s-label">Avg Error %</div>
+        </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+        <div class="chart-card">
+            <h3>Error % over Time</h3>
+            <canvas id="chartErrorPct"></canvas>
+        </div>
+        <div class="chart-card">
+            <h3>Throughput (logs/min)</h3>
+            <canvas id="chartThroughput"></canvas>
+        </div>
+        <div class="chart-card">
+            <h3>Log Count over Time</h3>
+            <canvas id="chartLogCount"></canvas>
+        </div>
+        <div class="chart-card">
+            <h3>Error Count over Time</h3>
+            <canvas id="chartErrorCount"></canvas>
+        </div>
+        <div class="chart-card">
+            <h3>Log Level Distribution</h3>
+            <canvas id="chartLevelDist"></canvas>
+        </div>
+        <div class="chart-card">
+            <h3>Top 5 Error Messages</h3>
+            <ul class="top-errors-list" id="topErrorsList"></ul>
+        </div>
+    </div>
+</div>
+
+</div>
+
+</div>
+</div>
+
+<script src="/static/app.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
+.env
+
+# AI & Data
+backend/.chroma_db/
+backend/logs.jsonl
+backend/logs_archive/
+backend/loki_debug.log
+
+# Frontend (if npm added later)
+node_modules/
+
+# IDE & Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
